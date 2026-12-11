@@ -26,7 +26,7 @@ not install CIPP or enable policies.
 
 | Policy | Users | Resources / conditions | Requirement |
 | --- | --- | --- | --- |
-| CA-001 Baseline | All users | All resources, all clients/platforms | Built-in Multifactor authentication strength |
+| CA-001 Baseline | All users | All resources, all clients/platforms | Tenant-selected existing MFA strength; default built-in Multifactor authentication |
 | CA-002 Privileged | 14 built-in roles plus supplemental privileged groups | All resources, all clients/platforms | Built-in Phishing resistant MFA strength |
 | CA-003 Windows | All users, with external-category exclusions | All resources, Windows, all clients | Block unless the positive cloud-Entra-joined Windows device filter matches |
 | CA-004 Mobile | All users, with external-category exclusions | Office 365 suite, iOS/Android, browser and mobile/desktop clients | Require app protection policy alone |
@@ -64,10 +64,11 @@ Run with PowerShell 7 or later, from this checkout:
 .\tests\Test-CABaseline.Tests.ps1
 ```
 
-There are no package dependencies, tenant calls, or deployment commands in these
-two offline validation scripts. Checks cover the deliberately supported CIPP/Graph schema subset,
-closed property sets, scope, controls, built-in strength/role IDs, emergency
-references, independent exceptions, and the CA-001/006 reference pairing.
+The two offline validation scripts make no tenant calls or deployment changes.
+They check the deliberately supported CIPP/Graph schema subset, closed property
+sets, scope, controls, CA-001 strength tokens, CA-002 built-in strength/role IDs,
+emergency references, independent exceptions, and the CA-001/006 reference
+pairing.
 Regression tests mutate these properties and require rejection. This is not a
 complete Microsoft Graph schema validator, CIPP integration test, or simulation
 of real token evaluation.
@@ -112,7 +113,8 @@ or installed-build integration has been performed.
 ### Optional offline CA variable map
 
 An optional **private, outside-this-repository** JSON file can map each variable
-name below (without `%`) to a JSON array of tenant-local display names:
+name below (without `%`) to a JSON array of tenant-local display names, plus the
+two required strength String values described below:
 
 ```powershell
 .\scripts\Test-CABaseline.ps1 -VariablesPath 'C:\private\ca-variables.json'
@@ -124,6 +126,61 @@ group-name reuse between controls. It cannot resolve names to tenant IDs, inspec
 membership, or attest to deployed policy coverage. For nonempty compatibility
 groups, `-CompatibilityCoverageVerified` is an explicit operator attestation
 required by this check, **not** evidence or authorization to deploy.
+
+## Tenant-selected CA-001 authentication strength
+
+Create these additional CIPP Global Variables as **String**, not List, with
+these defaults; use tenant overrides to select an already-existing strength:
+
+| Variable | Global default |
+| --- | --- |
+| `caauthstrengthname` | `Multifactor authentication` |
+| `caauthstrengthtype` | `builtIn` |
+
+For a custom strength, set its exact display name and type `custom`. CA-001 has
+no fixed strength ID: CIPP substitutes these values and resolves the tenant-local
+ID at deployment. CA-002 is unchanged and remains pinned to built-in
+`Phishing resistant MFA` (`00000000-0000-0000-0000-000000000004`).
+
+**Migration:** add both String values to existing private variable-map JSON files
+alongside the eight Lists; they are now required by `-VariablesPath`:
+
+```json
+"caauthstrengthname": "Multifactor authentication",
+"caauthstrengthtype": "builtIn"
+```
+
+Before deploying CA-001, run the read-only preflight in an **initialized,
+authenticated CIPP backend PowerShell session**, not CIPP Custom Tests:
+
+```powershell
+.\scripts\Test-CAAuthenticationStrength.ps1 `
+    -TenantId '11111111-1111-4111-8111-111111111111' `
+    -Name 'Multifactor authentication' -PolicyType builtIn
+```
+
+Use the effective tenant variable values as `-Name` and `-PolicyType`. This
+enumerates existing strengths, rejects missing/duplicate names and type
+mismatches, reads the selected ID, and requires Graph `requirementsSatisfied=mfa`.
+It does not create a strength, change variables, or deploy a policy. It requires
+CIPP's `New-GraphGETRequest` and Graph permission to read authentication strengths.
+MFA classification alone does not establish phishing resistance, registered
+methods, or suitability of TAP/bootstrap/recovery combinations.
+
+**Required operator gate:** stop on any preflight error. Verify the installed
+CIPP build substitutes variables before strength resolution. Native CIPP can
+attempt strength creation on absence or choose a first duplicate; this script
+does not intercept or change that behavior. Rerun preflight after changes and
+immediately before deployment, then compare the deployed strength ID with its
+`PolicyId` output. This is not atomic with deployment and does not guard
+unattended standards remediation. Keep recurring selection changes under a
+reviewed change process; do not treat an earlier preflight as permanent proof.
+
+Offline preflight regression tests:
+
+```powershell
+.\tests\Test-CAAuthenticationStrength.Tests.ps1
+```
 
 ## Tenant-local List variables
 
@@ -251,7 +308,7 @@ version offers a generic JSON file-upload control.
 
 1. Open CIPP [Global
    Variables](https://docs.cipp.app/user-documentation/tenant/administration/tenants/global-variables)
-   and create the eight variables in the table above with type **List**. Enter
+   and create the eight List variables plus the two strength String variables above. Enter
    names without the surrounding `%` characters.
 2. Give optional Lists the value `[]`. Leave `caexternalcompatibility` empty
    until the paired CA-001/006 transition in the runbook is approved.
@@ -292,7 +349,7 @@ not switch the reusable All users package directly to On.
 ### 5. Verify, maintain, and troubleshoot
 
 Export effective tenant policies after deployment and compare resolved user/group
-IDs, built-in strength IDs, external categories, Windows filter, Office 365 APP
+IDs, selected CA-001 and pinned CA-002 strength IDs, external categories, Windows filter, Office 365 APP
 scope, controls, exclusions, and state against the [runbook's round-trip
 checklist](docs/deployment-runbook.md#3-cipp-round-trip-and-report-only-review).
 Use What If and relevant sign-in logs for initial analysis. Import success and
@@ -304,7 +361,7 @@ for APP and broker/device interactions.
 | Source cannot be added | Repository spelling, visibility, GitHub integration access for private repositories, and CIPP permissions |
 | Source shows no templates | Read branch is `Preview`, `CATemplate` folder exists on that branch, catalog warnings, and installed CIPP capability; do not change the upload branch to fix reads |
 | Library saved but templates missing | Scheduler task state/results and selected source branch; a scheduled sync may not have run yet |
-| Deployment reports an unresolved variable/name | All eight Lists exist, tenant overrides are correct, display names are unique, and emergency references resolve |
+| Deployment reports an unresolved variable/name | All eight Lists and both strength Strings exist, tenant overrides are correct, strength preflight passes, and emergency references resolve |
 | CA-006 has no target users/groups | Keep it undeployed while compatibility is unused; do not broaden it to All users |
 | A local change disappears | Repository sync or standards remediation restored the source; change the intended source of truth instead |
 
@@ -358,7 +415,8 @@ claim that a target CIPP instance runs this version.
 | [External categories](https://learn.microsoft.com/en-us/graph/api/resources/conditionalaccessguestsorexternalusers?view=graph-rest-1.0) and [all-external-tenants type](https://learn.microsoft.com/en-us/graph/api/resources/conditionalaccessallexternaltenants?view=graph-rest-1.0) | External exclusion object, category string, and `membershipKind: all` |
 | [Graph conditions](https://learn.microsoft.com/en-us/graph/api/resources/conditionalaccessconditionset?view=graph-rest-1.0) and [grant controls](https://learn.microsoft.com/en-us/graph/api/resources/conditionalaccessgrantcontrols?view=graph-rest-1.0) | Client enums, empty risk arrays, AND/block/MFA/APP control representation and strength relationship |
 
-Built-in strength names and IDs travel together because CIPP resolves strengths by
-display name. Verify exactly one matching **built-in** strength and the expected
-ID in the target tenant before deployment; stop on ambiguity or absence, rather
-than allowing fallback creation or choosing a custom policy of the same name.
+CA-002's built-in strength name and ID travel together because CIPP resolves by
+display name. Verify exactly one matching built-in strength and its expected ID.
+For CA-001, resolve the configured name/type with the required preflight and
+compare the effective deployed ID. Stop on ambiguity or absence rather than
+allowing fallback creation or first-match selection.

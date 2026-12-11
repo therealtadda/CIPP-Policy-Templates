@@ -12,7 +12,7 @@ inclusions, group/role inclusions, resources, or baseline/privileged exceptions.
 
 | Rule | Rule-level identities | Rule-level resources / conditions | Grant / rule exceptions |
 | --- | --- | --- | --- |
-| CA-001 | All users | All resources, all platforms/clients | Built-in MFA strength; baseline MFA exception groups and only the paired compatibility groups |
+| CA-001 | All users | All resources, all platforms/clients | Tenant-selected existing MFA strength (built-in MFA default); baseline MFA exception groups and only the paired compatibility groups |
 | CA-002 | The same 14 built-in roles as the JSON plus supplemental privileged groups | All resources, all platforms/clients | Phishing-resistant MFA strength; privileged-strength exceptions only |
 | CA-006, only when needed | Exactly the incompatible-external groups excluded by CA-001 | All resources, all platforms/clients | Regular MFA; no extra exception beyond shared emergency users |
 
@@ -54,7 +54,8 @@ availability/licensing, administrative permissions, per-rule controls and state,
 log visibility, and accurate effective targeting. In particular, prove support
 for **exclude-mode device filters** with the exact Windows expression and for all
 **external-user categories/all-external-tenants** conditions. Verify the Office
-365 grouping, built-in strengths, role/group unions, and emergency exclusions.
+365 grouping, preflight-selected CA-001 MFA strength, pinned CA-002 built-in
+phishing-resistant strength, role/group unions, and emergency exclusions.
 
 If anything cannot be represented faithfully or observed, retain that policy as a
 standalone CIPP policy. Partial migration is preferable to silently weakening a
