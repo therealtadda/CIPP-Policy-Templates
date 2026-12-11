@@ -18,19 +18,25 @@ alternatives, not a requirement to perform all of them:
 
 | Graph combination | Permitted method |
 | --- | --- |
-| `fido2` | Microsoft Authenticator passkeys, restricted to the two AAGUIDs below |
+| `fido2` | Microsoft Authenticator and 1Password passkeys, restricted to the AAGUIDs below |
 | `windowsHelloForBusiness` | Windows Hello for Business |
 | `temporaryAccessPassOneTime` | One-time Temporary Access Pass |
 | `temporaryAccessPassMultiUse` | Multi-use Temporary Access Pass |
 
-| Authenticator platform | Allowed AAGUID |
+| Passkey provider | Allowed AAGUID |
 | --- | --- |
-| Android | `de1e552d-db1d-4423-a619-566b625cdc84` |
-| iOS | `90a3ccdf-635c-4729-a248-9b709135078f` |
+| Microsoft Authenticator for Android | `de1e552d-db1d-4423-a619-566b625cdc84` |
+| Microsoft Authenticator for iOS | `90a3ccdf-635c-4729-a248-9b709135078f` |
+| 1Password | `bada5566-a7aa-401f-bd96-45619a55120d` |
 
 The FIDO2 combination configuration contains only those AAGUIDs. Other FIDO2
 security keys/passkey providers, Authenticator push, TOTP, SMS, password-only,
-and consumer Windows Hello are not allowed by this definition.
+and consumer Windows Hello are not configured as allowed methods.
+
+1Password passkeys are synced and do not support attestation. Without attestation,
+Microsoft says AAGUID lists are a policy guide, not a strict security control:
+they cannot prove that a passkey came from 1Password or an organization-managed
+vault. Verify the AAGUID on a registered passkey in the intended environment.
 
 **This is bootstrap/recovery-capable, not phishing-resistant-only.** TAP is an
 intentional alternative, including a reusable TAP until it expires. Do not
@@ -86,7 +92,7 @@ $TenantId = '<authorized-customer-tenant-guid>'
 The runner supports the four listed method modes (restricted `fido2` is
 mandatory), exactly one FIDO2 configuration, and a nonempty GUID allowlist.
 Changing that file is a security-policy change; the supplied AS-001 definition
-is the Authenticator-only starting point. Literal names/descriptions are required;
+allows Authenticator and 1Password. Literal names/descriptions are required;
 CIPP `%variable%` substitution is not supported.
 
 The runner uses Graph v1.0 `/policies/authenticationStrengthPolicies`. It
@@ -107,6 +113,13 @@ constitute drift; missing, additional, duplicate, or changed restrictions do.
 Results include `TenantId`, `DisplayName`, `PolicyId`, and `Status`. Existing
 policies are never patched or deleted. A built-in collision, duplicate name, or
 drift requires manual investigation under a separate approved change.
+
+An existing AS-001 created from the previous Authenticator-only definition will
+fail verification on description and AAGUID drift, even with `-Apply`. Before a
+separately approved manual change, inspect all CA references and user impact,
+including account recovery. Preserve the existing strength ID, update its
+description and FIDO2 allowlist to match the reviewed template, and then rerun
+the runner read-only to verify. Do not create a duplicate to bypass drift.
 
 ## Failure handling and later CA use
 
@@ -129,18 +142,31 @@ outside this runner. CIPP's native CA deployment may reuse a strength by name
 without comparing its methods/restrictions; verify both ID and full configuration
 before referencing it, and confirm the resulting deployed CA policy.
 
-Separately enable and scope the relevant Authentication Methods/passkey profile,
-configure appropriate attestation, register Authenticator passkeys, provision
-Windows Hello for Business, and enable/issue TAPs under the tenant's approved
-process. An AAGUID allowlist is not itself an attestation-enablement policy.
-Review supported devices, Authenticator versions, and registration flows.
-Creating this strength does none of those steps.
+Separately enable and target an Authentication Methods passkey profile that
+permits synced passkeys and does not require attestation for the intended
+1Password users. Review effective profile targeting and key restrictions; a
+separate device-bound profile can retain stricter attestation for other
+credentials. Register Authenticator and 1Password passkeys, provision Windows
+Hello for Business, and enable/issue TAPs under the tenant's approved process.
+An authentication-strength AAGUID allowlist does not enable methods or configure
+attestation. Review supported devices and registration flows.
+
+See [authentication methods and WHfB pilot preparation](authentication-methods-and-whfb.md)
+for the separate method runner, required manually created passkey profiles,
+tenant-wide TAP and self-service effects, and the Intune pilot template.
+
+Review 1Password account and vault access, sharing, offboarding, and recovery
+controls. If 1Password unlock uses Entra SSO, avoid a circular dependency in
+which users need the stored passkey to unlock the vault containing it; verify an
+independent recovery route. Creating this strength changes none of these settings.
 
 All applicable CA policies still evaluate. Another policy can require a stronger
 method or block access; TAP inclusion here does not override CA-002 or guarantee
 that enrollment/recovery works. Apply appropriate Entra licensing when the
 strength is later used in CA. Test actual bootstrap, recovery, sign-in, and
-emergency access in a separately authorized constrained pilot.
+emergency access in a separately authorized constrained pilot. Verify a registered
+1Password passkey's AAGUID and actual fresh sign-ins, as well as Authenticator
+and both TAP types, against all applicable CA policies.
 
 ## Offline checks
 
@@ -170,4 +196,7 @@ CIPP source was inspected at commit
 - [Graph create strength with embedded FIDO2 configuration and permissions](https://learn.microsoft.com/en-us/graph/api/authenticationstrengthroot-post-policies?view=graph-rest-1.0)
 - [Graph strength resource and MFA-claim semantics](https://learn.microsoft.com/en-us/graph/api/resources/authenticationstrengthpolicy?view=graph-rest-1.0)
 - [Authenticator passkey prerequisites and AAGUIDs](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-enable-authenticator-passkey)
+- [Synced passkeys, profiles, and attestation limitations](https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-authentication-passkeys-fido2)
+- [Community-maintained passkey provider AAGUID registry](https://github.com/passkeydeveloper/passkey-authenticator-aaguids/blob/main/aaguid.json)
+- [1Password passkey registration with Entra](https://janbakker.tech/store-your-microsoft-365-passkeys-in-1password/)
 - [Custom strength advanced restrictions](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-authentication-strength-advanced-options)

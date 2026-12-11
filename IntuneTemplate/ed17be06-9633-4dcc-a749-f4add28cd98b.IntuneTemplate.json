@@ -1,0 +1,7 @@
+{
+  "Displayname": "CIPP: WHfB cloud-only pilot",
+  "Description": "Enables Windows Hello for Business and permits biometrics on pilot Windows devices.",
+  "RAWJson": "{\"name\":\"CIPP: WHfB cloud-only pilot\",\"description\":\"Enables Windows Hello for Business and permits biometrics on pilot Windows devices.\",\"platforms\":\"windows10\",\"technologies\":\"mdm\",\"settings\":[{\"@odata.type\":\"#microsoft.graph.deviceManagementConfigurationSetting\",\"settingInstance\":{\"@odata.type\":\"#microsoft.graph.deviceManagementConfigurationChoiceSettingInstance\",\"settingDefinitionId\":\"device_vendor_msft_passportforwork_biometrics_usebiometrics\",\"choiceSettingValue\":{\"value\":\"device_vendor_msft_passportforwork_biometrics_usebiometrics_true\",\"children\":[]}}},{\"@odata.type\":\"#microsoft.graph.deviceManagementConfigurationSetting\",\"settingInstance\":{\"@odata.type\":\"#microsoft.graph.deviceManagementConfigurationGroupSettingCollectionInstance\",\"settingDefinitionId\":\"device_vendor_msft_passportforwork_{tenantid}\",\"groupSettingCollectionValue\":[{\"children\":[{\"@odata.type\":\"#microsoft.graph.deviceManagementConfigurationChoiceSettingInstance\",\"settingDefinitionId\":\"device_vendor_msft_passportforwork_{tenantid}_policies_usepassportforwork\",\"choiceSettingValue\":{\"value\":\"device_vendor_msft_passportforwork_{tenantid}_policies_usepassportforwork_true\",\"children\":[]}}]}]}}]}",
+  "Type": "Catalog",
+  "GUID": "ed17be06-9633-4dcc-a749-f4add28cd98b.IntuneTemplate.json"
+}
