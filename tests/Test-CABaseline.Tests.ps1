@@ -39,9 +39,11 @@ $mutations = @(
     @('OR bypass', { $p['CA-004'].grantControls.operator = 'OR'; $p['CA-004'].grantControls.builtInControls += 'mfa' }, 'grant operator'),
     @('unknown platform omission', { $p['CA-005'].conditions.platforms.includePlatforms = @('macOS', 'linux') }, 'included platforms'),
     @('unsupported platform allowance', { $p['CA-005'].conditions.platforms.excludePlatforms += 'macOS' }, 'excluded platforms'),
-    @('wrong MFA strength', { $p['CA-001'].grantControls.authenticationStrength.id = '00000000-0000-0000-0000-000000000003' }, 'strength ID'),
+    @('fixed baseline strength ID', { $p['CA-001'].grantControls.authenticationStrength.id = '00000000-0000-0000-0000-000000000003' }, 'strength keys'),
     @('wrong privileged strength name', { $p['CA-002'].grantControls.authenticationStrength.displayName = 'Passwordless MFA' }, 'strength name'),
-    @('custom strength substitution', { $p['CA-001'].grantControls.authenticationStrength.policyType = 'custom' }, 'strength type'),
+    @('literal baseline strength type', { $p['CA-001'].grantControls.authenticationStrength.policyType = 'custom' }, 'strength type token'),
+    @('literal baseline strength name', { $p['CA-001'].grantControls.authenticationStrength.displayName = 'Passwordless MFA' }, 'strength name token'),
+    @('privileged strength parameterization', { $p['CA-002'].grantControls.authenticationStrength.displayName = '%caauthstrengthname%' }, 'strength name'),
     @('mixed MFA and strength', { $p['CA-001'].grantControls.builtInControls = @('mfa') }, 'built-in controls'),
     @('session bypass addition', { $p['CA-001'].sessionControls = @{} }, 'keys'),
     @('trusted location bypass', { $p['CA-001'].conditions.locations = @{ excludeLocations = @('AllTrusted') } }, 'conditions keys'),
@@ -62,6 +64,7 @@ $values = @{
     camfaexceptions = @(); caprivilegedexceptions = @(); cawindowsexceptions = @()
     camobileexceptions = @(); caplatformexceptions = @(); caprivilegedusers = @()
     caexternalcompatibility = @()
+    caauthstrengthname = 'Multifactor authentication'; caauthstrengthtype = 'builtIn'
 }
 Test-CAVariableValues $values
 $passed++
@@ -83,4 +86,13 @@ Test-CAVariableValues $bad -CompatibilityCoverageVerified
 $passed++
 $bad = $values.Clone(); $bad.camfaexceptions = @('Shared group'); $bad.caprivilegedexceptions = @('Shared group')
 Assert-Rejected 'cross-control exception reuse' { Test-CAVariableValues $bad } 'reused'
+$bad = $values.Clone(); $bad.caauthstrengthname = '%unresolved%'
+Assert-Rejected 'unresolved strength name' { Test-CAVariableValues $bad } 'caauthstrengthname'
+$bad = $values.Clone(); $bad.caauthstrengthname = @('One', 'Two')
+Assert-Rejected 'List instead of strength String' { Test-CAVariableValues $bad } 'caauthstrengthname'
+$bad = $values.Clone(); $bad.caauthstrengthtype = 'Builtin'
+Assert-Rejected 'invalid strength type' { Test-CAVariableValues $bad } 'caauthstrengthtype'
+$bad = $values.Clone(); $bad.caauthstrengthname = 'Tenant MFA'; $bad.caauthstrengthtype = 'custom'
+Test-CAVariableValues $bad
+$passed++
 Write-Output "PASS: $passed local checks (valid baseline/variables and security-regression mutations). No tenant behavior was tested."

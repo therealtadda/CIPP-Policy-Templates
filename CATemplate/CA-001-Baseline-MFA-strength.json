@@ -26,9 +26,8 @@
     "operator": "AND",
     "builtInControls": [],
     "authenticationStrength": {
-      "id": "00000000-0000-0000-0000-000000000002",
-      "displayName": "Multifactor authentication",
-      "policyType": "builtIn"
+      "displayName": "%caauthstrengthname%",
+      "policyType": "%caauthstrengthtype%"
     }
   }
 }

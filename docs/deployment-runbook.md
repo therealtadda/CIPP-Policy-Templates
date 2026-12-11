@@ -45,6 +45,11 @@ Lists. Empty optional Lists must be `[]`, not a blank string or an undefined
 variable. Set the compatibility List empty by default. Import CA-006 only when
 needed and do not deploy it with no effective inclusions.
 
+Also create `caauthstrengthname` and `caauthstrengthtype` as String variables,
+defaulting to `Multifactor authentication` and `builtIn`. Tenant overrides can
+select an existing custom MFA strength. Add both strings to existing private
+variable-map files; CA-002 is not parameterized.
+
 Run the local validator and regression tests. Optionally validate a private
 variable map with `-VariablesPath`. That map is an offline review input; this
 repository does not upload it into CIPP.
@@ -64,18 +69,30 @@ strict resolution. Prevalidate independently and stop before deployment if a
 mandatory name cannot resolve. **Never select "Remove all exclusions, apply to
 all users".** Do not strip emergency exclusions to fix an import error.
 
-Authentication-strength IDs are portable built-in IDs, not customer IDs:
+The default authentication strengths have portable built-in IDs. A custom
+CA-001 strength instead has a tenant-local ID:
 
 | Control | Expected built-in display name | Expected ID |
 | --- | --- | --- |
-| Baseline MFA strength | Multifactor authentication | `00000000-0000-0000-0000-000000000002` |
+| CA-001 default (tenant-selectable) | Multifactor authentication | `00000000-0000-0000-0000-000000000002` |
 | Privileged strength | Phishing resistant MFA | `00000000-0000-0000-0000-000000000004` |
 
 CIPP looks up strengths by name and converts the strength object to an ID for
-Graph. Confirm uniqueness, `policyType: builtIn`, and those IDs in the target
-tenant; fail on a custom policy with the same name, a missing built-in, or an
-unexpected mapping. Do not allow fallback creation to substitute a custom
-strength, and do not combine regular MFA and strength grants in a policy.
+Graph. For CA-001, run `scripts\Test-CAAuthenticationStrength.ps1` in an
+authenticated CIPP backend session with the explicit tenant GUID and effective
+`-Name` / `-PolicyType` values (see README). It must find exactly one existing
+strength, confirm type/identity, and verify `requirementsSatisfied=mfa`.
+For CA-002, confirm uniqueness, `policyType: builtIn`, and its pinned ID.
+Stop on missing/duplicate names, wrong type, non-MFA metadata, or any error.
+Do not combine regular MFA and strength grants in a policy.
+
+Verify substitution-before-resolution on the installed CIPP build. The preflight
+is a required manual gate, not enforcement inside CIPP: native deployment can
+attempt creation for a missing name or choose a first duplicate. Repeat after
+changes and immediately before deployment; compare the deployed CA-001 ID to
+preflight output. Selection can change between calls, and an earlier check does
+not protect unattended remediation. Review method/recovery suitability separately;
+an MFA-classified strength is not necessarily phishing-resistant.
 
 CA-002 includes these role template IDs, verified against Microsoft's role
 reference:
@@ -121,7 +138,7 @@ semantic content, not formatting or server-added read-only fields:
 | Resources/clients | `All` with no resource exclusions except mobile `Office365`; mobile browser plus mobile/desktop clients, all clients elsewhere |
 | Windows | Windows platform only, block, device-filter mode `exclude`, exact positive `AzureAD` AND Windows expression |
 | Mobile/platform | iOS/Android and `compliantApplication` alone; any-platform block excludes only Windows/iOS/Android |
-| Authentication | Expected built-in strength IDs, no mixed regular-MFA grant; CA-006 only regular `mfa`; AND operators |
+| Authentication | CA-001 ID matches selected MFA preflight; CA-002 pinned built-in phishing-resistant ID; no mixed regular-MFA grant; CA-006 only regular `mfa`; AND operators |
 
 Graph `compliantApplication` means **Require app protection policy**, not device
 compliance. `Office365` is the resource-suite keyword, not a client application

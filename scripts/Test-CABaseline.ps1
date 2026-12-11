@@ -141,12 +141,16 @@ function Test-CABaselinePolicies {
         Assert-CAEqual $grant.builtInControls $controls "$id built-in controls"
         if ($strengthPolicy) {
             $strength = $grant.authenticationStrength
-            Assert-CAKeys $strength @('id', 'displayName', 'policyType') "$id strength"
-            $strengthId = if ($id -eq 'CA-001') { '00000000-0000-0000-0000-000000000002' } else { '00000000-0000-0000-0000-000000000004' }
-            $strengthName = if ($id -eq 'CA-001') { 'Multifactor authentication' } else { 'Phishing resistant MFA' }
-            Assert-CAEqual $strength.id $strengthId "$id built-in strength ID"
-            Assert-CAEqual $strength.displayName $strengthName "$id built-in strength name"
-            Assert-CAEqual $strength.policyType 'builtIn' "$id built-in strength type"
+            if ($id -eq 'CA-001') {
+                Assert-CAKeys $strength @('displayName', 'policyType') "$id strength"
+                Assert-CAEqual $strength.displayName '%caauthstrengthname%' "$id strength name token"
+                Assert-CAEqual $strength.policyType '%caauthstrengthtype%' "$id strength type token"
+            } else {
+                Assert-CAKeys $strength @('id', 'displayName', 'policyType') "$id strength"
+                Assert-CAEqual $strength.id '00000000-0000-0000-0000-000000000004' "$id built-in strength ID"
+                Assert-CAEqual $strength.displayName 'Phishing resistant MFA' "$id built-in strength name"
+                Assert-CAEqual $strength.policyType 'builtIn' "$id built-in strength type"
+            }
         }
     }
     Assert-CAEqual @($Policies['CA-001'].conditions.users.excludeGroups | Where-Object { $_ -eq '%caexternalcompatibility%' }) $Policies['CA-006'].conditions.users.includeGroups 'paired external compatibility targeting'
@@ -168,7 +172,8 @@ function Read-CABaselinePolicies {
 function Test-CAVariableValues {
     param([System.Collections.IDictionary]$Values, [switch]$CompatibilityCoverageVerified)
     $keys = @('caemergencyusers', 'camfaexceptions', 'caprivilegedexceptions', 'cawindowsexceptions', 'camobileexceptions', 'caplatformexceptions', 'caprivilegedusers', 'caexternalcompatibility')
-    Assert-CAKeys $Values $keys 'tenant List variables'
+    Assert-CAKeys $Values ($keys + @('caauthstrengthname', 'caauthstrengthtype')) 'tenant variables'
+    Test-CAStrengthSelection $Values.caauthstrengthname $Values.caauthstrengthtype
     foreach ($key in $keys) {
         $list = $Values[$key]
         if ($list -isnot [array]) { throw "${key}: expected a List (JSON array)" }
@@ -193,6 +198,16 @@ function Test-CAVariableValues {
     }
 }
 
+function Test-CAStrengthSelection {
+    param($Name, $Type)
+    if ($Name -isnot [string] -or [string]::IsNullOrWhiteSpace($Name) -or $Name -ne $Name.Trim() -or $Name.Contains('%')) {
+        throw 'caauthstrengthname: expected an explicit nonempty strength display name without unresolved tokens'
+    }
+    if ($Type -isnot [string] -or $Type -cnotin @('builtIn', 'custom')) {
+        throw 'caauthstrengthtype: expected builtIn or custom'
+    }
+}
+
 if ($MyInvocation.InvocationName -ne '.') {
     $policies = Read-CABaselinePolicies -Path $TemplatePath
     Test-CABaselinePolicies -Policies $policies
@@ -200,7 +215,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     if ($VariablesPath) {
         $values = Get-Content -LiteralPath $VariablesPath -Raw | ConvertFrom-Json -AsHashtable -Depth 20
         Test-CAVariableValues -Values $values -CompatibilityCoverageVerified:$CompatibilityCoverageVerified
-        Write-Output 'PASS: offline List-variable checks. Tenant name/ID resolution and effective coverage are NOT verified.'
+        Write-Output 'PASS: offline List/String-variable checks. Tenant name/ID resolution, strength MFA classification, and effective coverage are NOT verified.'
     }
     Write-Output 'Tenant round-trip, enforced pilot, and production readiness remain blocked pending separate authorization.'
 }
