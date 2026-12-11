@@ -101,10 +101,11 @@ Assert-True ($sent.allowedCombinations.Count -eq 4 -and
     $sent.allowedCombinations -ccontains 'temporaryAccessPassOneTime' -and
     $sent.allowedCombinations -ccontains 'temporaryAccessPassMultiUse') 'Create must include exactly the requested methods.'
 Assert-True ($sent.combinationConfigurations.Count -eq 1 -and
-    $sent.combinationConfigurations[0].allowedAAGUIDs.Count -eq 2 -and
+    $sent.combinationConfigurations[0].allowedAAGUIDs.Count -eq 3 -and
     $sent.combinationConfigurations[0].allowedAAGUIDs -contains 'de1e552d-db1d-4423-a619-566b625cdc84' -and
     $sent.combinationConfigurations[0].allowedAAGUIDs -contains '90a3ccdf-635c-4729-a248-9b709135078f' -and
-    $sent.combinationConfigurations[0].appliesToCombinations[0] -ceq 'fido2') 'Create must restrict FIDO2 to both Authenticator AAGUIDs in the same POST.'
+    $sent.combinationConfigurations[0].allowedAAGUIDs -contains 'bada5566-a7aa-401f-bd96-45619a55120d' -and
+    $sent.combinationConfigurations[0].appliesToCombinations[0] -ceq 'fido2') 'Create must restrict FIDO2 to Authenticator and 1Password AAGUIDs in the same POST.'
 Assert-True (-not $sent.Contains('id') -and -not $sent.Contains('requirementsSatisfied') -and
     $scenario.Gets -contains "$root/$policyId/combinationConfigurations") 'Creation must omit server fields and read back restrictions.'
 
@@ -118,6 +119,16 @@ $scenario.Live.createdDateTime = '2026-01-01T00:00:00Z'
 $result = Invoke-Runner @{ Apply = $true }
 Assert-True ($result.Status -eq 'Unchanged' -and $result.PolicyId -eq $policyId -and $scenario.Posts.Count -eq 0) 'Equivalent reordered methods/AAGUIDs and server metadata must reuse without writing.'
 
+Reset-Scenario
+Set-Existing
+$scenario.Live.description = 'Microsoft Authenticator passkeys (Android and iOS), Windows Hello for Business, or one-time and multi-use Temporary Access Pass. Bootstrap and recovery capable; not phishing-resistant-only.'
+$scenario.Configurations[0].allowedAAGUIDs = @(
+    'de1e552d-db1d-4423-a619-566b625cdc84',
+    '90a3ccdf-635c-4729-a248-9b709135078f'
+)
+Assert-Rejected { Invoke-Runner @{ Apply = $true } } 'description, allowedAAGUIDs'
+Assert-True ($scenario.Posts.Count -eq 0) 'An existing old AS-001 strength must fail on drift without writing.'
+
 $drifts = @(
     @({ $scenario.Live.allowedCombinations = @('fido2') }, 'allowedCombinations'),
     @({ $scenario.Live.allowedCombinations += 'sms' }, 'allowedCombinations'),
@@ -128,6 +139,7 @@ $drifts = @(
     @({ $scenario.Configurations += (Copy-TestData $scenario.Configurations[0]) }, 'combinationConfigurations'),
     @({ $scenario.Configurations[0].allowedAAGUIDs = @() }, 'allowedAAGUIDs'),
     @({ $scenario.Configurations[0].Remove('allowedAAGUIDs') }, 'allowedAAGUIDs'),
+    @({ $scenario.Configurations[0].allowedAAGUIDs = @($scenario.Configurations[0].allowedAAGUIDs | Where-Object { $_ -ne 'bada5566-a7aa-401f-bd96-45619a55120d' }) }, 'allowedAAGUIDs'),
     @({ $scenario.Configurations[0].allowedAAGUIDs += '44444444-4444-4444-8444-444444444444' }, 'allowedAAGUIDs'),
     @({ $scenario.Configurations[0].allowedAAGUIDs = @($scenario.Configurations[0].allowedAAGUIDs[0]) * 2 }, 'allowedAAGUIDs'),
     @({ $scenario.Configurations[0].appliesToCombinations = @('windowsHelloForBusiness') }, 'appliesToCombinations'),

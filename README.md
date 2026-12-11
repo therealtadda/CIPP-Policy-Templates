@@ -75,8 +75,10 @@ of real token evaluation.
 ### Standalone authentication strength (optional)
 
 `AuthenticationStrength\AS-001-Authenticator-WHfB-TAP.json` allows Microsoft
-Authenticator Android/iOS passkeys only (AAGUID-restricted), Windows Hello for
-Business, and one-time/multi-use Temporary Access Passes. It is
+Authenticator Android/iOS and 1Password passkeys (AAGUID-restricted), Windows
+Hello for Business, and one-time/multi-use Temporary Access Passes. Synced
+1Password passkeys do not support attestation, so their provider cannot be
+cryptographically verified by this restriction. This strength is
 **bootstrap/recovery-capable, not phishing-resistant-only**, and does not replace
 CA-002. This directory is not a standalone CIPP catalog template type.
 
@@ -92,6 +94,19 @@ Run its dependency-free offline tests locally:
 
 ```powershell
 .\tests\Test-CIPPAuthenticationStrength.Tests.ps1
+```
+
+### Authentication methods and WHfB pilot
+
+The [pilot preparation guide](docs/authentication-methods-and-whfb.md) covers
+the separate authentication-method runner and Intune Settings Catalog template.
+The runner requires manually pre-created matching passkey profiles and explicit
+approval for any tenant-wide self-service or multi-use TAP changes. The Intune
+template targets no devices until an operator assigns it. No tenant deployment
+or installed-build integration has been performed.
+
+```powershell
+.\tests\Test-CIPPAuthenticationMethods.Tests.ps1
 ```
 
 ### Optional offline CA variable map
